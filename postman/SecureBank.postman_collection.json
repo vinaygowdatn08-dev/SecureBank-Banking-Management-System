@@ -1,0 +1,493 @@
+{
+  "info": {
+    "name": "SecureBank API",
+    "description": "API checks for the educational SecureBank simulation. Register at least two users before testing transfers.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api" },
+    { "key": "token", "value": "" },
+    { "key": "customerId", "value": "" },
+    { "key": "email", "value": "" },
+    { "key": "password", "value": "SecureDemo123!" },
+    { "key": "accountNumber", "value": "" },
+    { "key": "beneficiaryAccount", "value": "" },
+    { "key": "accountId", "value": "" },
+    { "key": "transactionId", "value": "" },
+    { "key": "beneficiaryId", "value": "" },
+    { "key": "secondaryAccountId", "value": "" },
+    { "key": "newPassword", "value": "SecureDemo456!" },
+    { "key": "depositIdempotencyKey", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Reject unauthenticated account access",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('protected endpoint rejects missing token', () => pm.response.to.have.status(401));"],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/accounts"
+      }
+    },
+    {
+      "name": "Register",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const body = pm.response.json();",
+              "  pm.collectionVariables.set('token', body.token);",
+              "  pm.collectionVariables.set('customerId', body.user.customerId);",
+              "  pm.collectionVariables.set('accountNumber', body.user.accountNumber);",
+              "  pm.collectionVariables.set('accountId', body.user.primaryAccountId);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Demo User\",\n  \"email\": \"{{email}}\",\n  \"phone\": \"+1 555 010 1234\",\n  \"password\": \"{{password}}\",\n  \"accountType\": \"Savings Account\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/register"
+      }
+    },
+    {
+      "name": "Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.collectionVariables.set('token', body.token);",
+              "  pm.collectionVariables.set('customerId', body.user.customerId);",
+              "  pm.collectionVariables.set('accountNumber', body.user.accountNumber);",
+              "  pm.collectionVariables.set('accountId', body.user.primaryAccountId);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Get current user",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/auth/me"
+      }
+    },
+    {
+      "name": "Reject invalid credentials",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('invalid credentials are rejected', () => pm.response.to.have.status(401));"],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"{{customerId}}\",\n  \"password\": \"incorrect-password\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Create another account",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) pm.collectionVariables.set('secondaryAccountId', pm.response.json().account.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"accountType\": \"Current Account\"\n}" },
+        "url": "{{baseUrl}}/accounts"
+      }
+    },
+    {
+      "name": "List accounts",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const accounts = pm.response.json().accounts;",
+              "  if (accounts.length) {",
+              "    pm.collectionVariables.set('accountId', accounts[0].id);",
+              "    pm.collectionVariables.set('accountNumber', accounts[0].accountNumber);",
+              "  }",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/accounts"
+      }
+    },
+    {
+      "name": "Balance",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/accounts/{{accountId}}/balance"
+      }
+    },
+    {
+      "name": "Compatibility balance lookup",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/accounts/balance?accountNumber={{accountNumber}}"
+      }
+    },
+    {
+      "name": "Account details",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/accounts/{{accountId}}"
+      }
+    },
+    {
+      "name": "Deposit",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const key = pm.variables.replaceIn('{{$guid}}');",
+              "pm.collectionVariables.set('depositIdempotencyKey', key);",
+              "pm.variables.set('idempotencyKey', key);"
+            ],
+            "type": "text/javascript"
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) pm.collectionVariables.set('transactionId', pm.response.json().transaction.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 100,\n  \"description\": \"Postman test deposit\"\n}"
+        },
+        "url": "{{baseUrl}}/transactions/deposit"
+      }
+    },
+    {
+      "name": "Replay deposit with same idempotency key",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('idempotent replay returns the original transaction', () => {",
+              "  pm.response.to.have.status(201);",
+              "  pm.expect(pm.response.json().transaction.id).to.eql(pm.collectionVariables.get('transactionId'));",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{depositIdempotencyKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 100,\n  \"description\": \"Postman test deposit\"\n}"
+        },
+        "url": "{{baseUrl}}/transactions/deposit"
+      }
+    },
+    {
+      "name": "Reject withdrawal beyond balance",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": ["pm.variables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"],
+            "type": "text/javascript"
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('insufficient balance is rejected', () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 999999999,\n  \"description\": \"Insufficient balance test\"\n}"
+        },
+        "url": "{{baseUrl}}/transactions/withdraw"
+      }
+    },
+    {
+      "name": "Withdraw",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": ["pm.variables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountNumber\": \"{{accountNumber}}\",\n  \"amount\": 10,\n  \"description\": \"Postman test withdrawal\"\n}"
+        },
+        "url": "{{baseUrl}}/transactions/withdraw"
+      }
+    },
+    {
+      "name": "Transfer",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": ["pm.variables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderAccount\": \"{{accountNumber}}\",\n  \"beneficiaryAccount\": \"{{beneficiaryAccount}}\",\n  \"amount\": 5,\n  \"remarks\": \"Postman transfer test\"\n}"
+        },
+        "url": "{{baseUrl}}/transactions/transfer"
+      }
+    },
+    {
+      "name": "Transaction history",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/transactions?accountNumber={{accountNumber}}&type=ALL&limit=100"
+      }
+    },
+    {
+      "name": "Transaction details",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/transactions/{{transactionId}}"
+      }
+    },
+    {
+      "name": "Export CSV",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/transactions/export.csv?accountNumber={{accountNumber}}"
+      }
+    },
+    {
+      "name": "Add beneficiary",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) pm.collectionVariables.set('beneficiaryId', pm.response.json().beneficiary._id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"accountNumber\": \"{{beneficiaryAccount}}\",\n  \"nickname\": \"Postman recipient\"\n}"
+        },
+        "url": "{{baseUrl}}/beneficiaries"
+      }
+    },
+    {
+      "name": "Update beneficiary",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"nickname\": \"Updated Postman recipient\"\n}" },
+        "url": "{{baseUrl}}/beneficiaries/{{beneficiaryId}}"
+      }
+    },
+    {
+      "name": "List beneficiaries",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/beneficiaries"
+      }
+    },
+    {
+      "name": "Delete beneficiary",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/beneficiaries/{{beneficiaryId}}"
+      }
+    },
+    {
+      "name": "Profile",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/users/profile"
+      }
+    },
+    {
+      "name": "Update profile",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Demo User\",\n  \"email\": \"{{email}}\",\n  \"phone\": \"+1 555 010 1234\"\n}"
+        },
+        "url": "{{baseUrl}}/users/profile"
+      }
+    },
+    {
+      "name": "Change password",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.collectionVariables.set('token', pm.response.json().token);",
+              "  pm.collectionVariables.set('password', pm.collectionVariables.get('newPassword'));",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}"
+        },
+        "url": "{{baseUrl}}/users/change-password"
+      }
+    },
+    {
+      "name": "Logout",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/auth/logout"
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+SECUREBANK - EDUCATIONAL BANKING SIMULATION
+
+REQUIREMENTS
+- Node.js 20+
+- MongoDB Atlas or a local replica set (MongoDB transactions are required)
+
+START BACKEND
+1. In PowerShell: cd backend
+2. Run: npm install
+3. Run: Copy-Item .env.example .env
+4. Set MONGODB_URI and a random JWT_SECRET (32+ characters) in backend/.env.
+5. Run: npm run dev
+6. Check http://localhost:8080/api/health
+
+START FRONTEND (SECOND TERMINAL, REPOSITORY ROOT)
+1. Set VITE_API_BASE_URL=http://localhost:8080/api in .env.
+2. Run: npm install
+3. Run: npm run dev
+4. Open http://localhost:5173/BankingFrontend/login
+5. Create an account, then sign in with the generated Customer ID or email.
+
+DEMO FLOW
+1. Create two users so you have sender and recipient accounts.
+2. Make a simulated deposit, then a withdrawal.
+3. Save the recipient as a beneficiary and make a transfer.
+4. Check both users' transaction histories and verify updated balances.
+5. Search/filter history and download the CSV export.
+6. Update a profile and change a password.
+
+All balances and transactions are database-backed educational data. The application does not access payment networks or handle real customer funds.
+
+For exact API requests and Postman instructions, see backend/README.md and
+postman/SecureBank.postman_collection.json.
